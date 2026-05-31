@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0e1116">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GinIQ">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>GinIQ — Live Poker Advisor</title>
+<style>
+  :root{
+    --bg:#0e1116;--panel:#171b22;--panel2:#1e242d;--line:#2a313c;
+    --txt:#e6e9ef;--mut:#9aa4b2;--dim:#6b7280;
+    --grn:#3fb950;--red:#f85149;--amb:#e3b341;--blu:#58a6ff;--pur:#bc8cff;
+    --mono:ui-monospace,'SF Mono',Menlo,monospace;
+    --safe-b:env(safe-area-inset-bottom,0px);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+  body{padding-bottom:calc(96px + var(--safe-b))} /* room for fixed Analyze bar */
+
+  /* ---- header ---- */
+  .top{position:sticky;top:0;z-index:20;background:linear-gradient(180deg,#0e1116 70%,rgba(14,17,22,0));
+    padding:calc(14px + env(safe-area-inset-top,0px)) 18px 10px;display:flex;align-items:center;gap:10px}
+  .logo{display:flex;align-items:center;gap:8px;font-weight:800;font-size:22px;letter-spacing:-.5px}
+  .logo .sp{color:var(--blu);font-size:24px}
+  .logo .iq{background:linear-gradient(90deg,var(--blu),var(--pur));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+  .sub{font-size:12px;color:var(--mut);padding:0 18px 4px}
+
+  .wrap{padding:6px 16px 0}
+
+  /* ---- section labels ---- */
+  .lab{font-size:11px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:1.2px;margin:18px 2px 8px}
+
+  /* ---- card spinners (touch-scroll) ---- */
+  .cardrow{display:flex;gap:12px;justify-content:flex-start}
+  .card{position:relative;width:88px;height:124px;border-radius:16px;
+    background:linear-gradient(170deg,#ffffff,#e9edf2);
+    box-shadow:0 6px 16px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.7);
+    overflow:hidden;touch-action:none;cursor:grab;
+    transition:transform .14s cubic-bezier(.34,1.56,.64,1),box-shadow .14s}
+  .card:active{cursor:grabbing;transform:scale(.97)}
+  .card.empty{background:#222a35;box-shadow:inset 0 0 0 2px var(--line)}
+  .card .reel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .card .rank{font-family:var(--mono);font-weight:800;font-size:46px;line-height:1;color:#111;transition:transform .14s,opacity .14s}
+  .card .suit{font-size:34px;line-height:1;margin-top:2px;color:#111;transition:transform .14s,opacity .14s}
+  .card.red .rank,.card.red .suit{color:#d11f1f}
+  .card.empty .rank{color:var(--dim);font-size:38px}
+  .card.empty .suit{display:none}
+  /* faint neighbor previews top & bottom — the "reel" feel */
+  .card .ghost{position:absolute;left:0;right:0;text-align:center;font-family:var(--mono);font-weight:800;
+    font-size:24px;color:#111;opacity:.16;pointer-events:none}
+  .card .ghost.up{top:6px}.card .ghost.dn{bottom:6px}
+  .card.empty .ghost{color:var(--mut)}
+  /* split tap zones: top half = up, bottom half = down (suit toggled by side tap dots) */
+  .card .tapzone{position:absolute;left:0;right:0;height:50%;z-index:2}
+  .card .tapzone.t{top:0}.card .tapzone.b{bottom:0}
+  .card .corner{position:absolute;font-family:var(--mono);font-weight:800;font-size:13px;color:#111;opacity:.55;z-index:1}
+  .card.red .corner{color:#d11f1f}
+  .card .corner.tl{top:6px;left:8px}.card .corner.br{bottom:6px;right:8px;transform:rotate(180deg)}
+  .card.empty .corner{display:none}
+  .pop{animation:pop .2s cubic-bezier(.34,1.56,.64,1)}
+  @keyframes pop{0%{transform:translateY(-26%);opacity:.2}60%{transform:translateY(3%);opacity:1}100%{transform:translateY(0)}}
+  .cardcap{font-size:10px;color:var(--dim);text-align:center;margin-top:5px;text-transform:uppercase;letter-spacing:.5px}
+
+  /* board: 5 smaller cards in a scroll-snap row */
+  .board{display:flex;gap:9px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none}
+  .board::-webkit-scrollbar{display:none}
+  .board .card{width:62px;height:88px;flex:0 0 auto;border-radius:12px}
+  .board .card .rank{font-size:32px}.board .card .suit{font-size:24px}
+  .board .card .ghost{font-size:16px}.board .card.empty .rank{font-size:26px}
+  .board .card .corner{font-size:10px}
+
+  /* ---- pill selectors (position / stack / situation / villain) ---- */
+  .selrow{display:flex;gap:10px;flex-wrap:wrap}
+  .seg{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:12px;overflow:hidden;flex-wrap:wrap}
+  .seg button{appearance:none;border:0;background:transparent;color:var(--mut);font-size:13px;font-weight:600;
+    padding:10px 14px;cursor:pointer;font-family:inherit;transition:background .12s,color .12s}
+  .seg button.on{background:var(--blu);color:#06121f}
+  .seg.amber button.on{background:var(--amb);color:#1a1400}
+  .seg.warm button.on{background:var(--pur);color:#160a22}
+
+  /* stack stepper */
+  .stack{display:flex;align-items:center;gap:0;background:var(--panel2);border:1px solid var(--line);border-radius:12px;overflow:hidden;width:fit-content}
+  .stack button{appearance:none;border:0;background:transparent;color:var(--txt);font-size:22px;font-weight:700;width:46px;height:46px;cursor:pointer}
+  .stack button:active{background:var(--line)}
+  .stack .val{font-family:var(--mono);font-weight:800;font-size:18px;min-width:78px;text-align:center}
+  .stack .val small{font-size:11px;color:var(--mut);font-weight:600}
+
+  /* ---- result ---- */
+  #out{margin-top:14px}
+  .rec{border-radius:16px;padding:16px 16px 18px;margin-top:6px;border:1px solid var(--line);position:relative;overflow:hidden}
+  .rec.raise{background:linear-gradient(180deg,rgba(63,185,80,.14),rgba(63,185,80,.04));border-color:rgba(63,185,80,.5)}
+  .rec.call{background:linear-gradient(180deg,rgba(227,179,65,.13),rgba(227,179,65,.03));border-color:rgba(227,179,65,.45)}
+  .rec.fold{background:linear-gradient(180deg,rgba(248,81,73,.13),rgba(248,81,73,.03));border-color:rgba(248,81,73,.45)}
+  .rec .verb{font-size:26px;font-weight:800;letter-spacing:-.5px;margin-bottom:8px}
+  .rec.raise .verb{color:var(--grn)}.rec.call .verb{color:var(--amb)}.rec.fold .verb{color:var(--red)}
+  .rec .why{font-size:14px;line-height:1.6;color:var(--txt)}
+  .metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+  .metric{background:rgba(0,0,0,.25);border-radius:10px;padding:9px 11px}
+  .metric .k{font-size:10px;color:var(--mut);text-transform:uppercase;letter-spacing:.6px}
+  .metric .v{font-family:var(--mono);font-weight:800;font-size:17px;margin-top:2px}
+  .outs-cards{display:flex;gap:4px;flex-wrap:wrap;margin-top:7px}
+  .oc{font-family:var(--mono);font-weight:800;font-size:13px;background:#eef1f5;color:#111;border-radius:5px;padding:2px 6px}
+  .oc.red{color:#d11f1f}
+  .barwrap{height:8px;background:rgba(255,255,255,.08);border-radius:5px;overflow:hidden;margin-top:12px}
+  .barwrap i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,var(--grn),#7ee787);transition:width .6s cubic-bezier(.23,1,.32,1)}
+  .conf{font-size:11px;color:var(--dim);margin-top:6px;font-family:var(--mono)}
+  .placeholder{color:var(--dim);font-size:14px;text-align:center;padding:30px 10px;line-height:1.6}
+
+  /* ---- fixed analyze bar ---- */
+  .gobar{position:fixed;left:0;right:0;bottom:0;z-index:30;padding:12px 16px calc(12px + var(--safe-b));
+    background:linear-gradient(0deg,#0e1116 75%,rgba(14,17,22,0))}
+  .go{width:100%;appearance:none;border:0;border-radius:14px;padding:17px;font-size:17px;font-weight:800;
+    font-family:inherit;color:#06121f;background:linear-gradient(90deg,var(--blu),#79b8ff);cursor:pointer;
+    box-shadow:0 6px 20px rgba(88,166,255,.35);transition:transform .12s}
+  .go:active{transform:scale(.98)}
+  .go[disabled]{opacity:.5;box-shadow:none}
+
+  .spinner{width:16px;height:16px;border:2px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;
+    display:inline-block;vertical-align:-3px;margin-right:8px;animation:spin .7s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .toast{position:fixed;left:16px;right:16px;bottom:calc(96px + var(--safe-b));z-index:40;background:#3a1d1d;
+    border:1px solid var(--red);color:#ffd7d4;padding:12px 14px;border-radius:12px;font-size:13px;
+    text-align:center;opacity:0;transform:translateY(8px);transition:opacity .2s,transform .2s;pointer-events:none}
+  .toast.show{opacity:1;transform:translateY(0)}
+
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="logo"><span class="sp">♠</span><span>Gin<span class="iq">IQ</span></span></div>
+</div>
+<div class="sub">Set the spot, get the play — equity vs the villain's range, exact outs, and GTO-based preflop ranges. 100% on your device.</div>
+
+<div class="wrap">
+
+  <div class="lab">Your hand · drag a card up/down, or tap top/bottom</div>
+  <div class="cardrow">
+    <div><div class="card" id="h0"></div><div class="cardcap">rank · suit</div></div>
+    <div><div class="card" id="h1"></div><div class="cardcap">rank · suit</div></div>
+  </div>
+
+  <div class="lab">Board · leave blank for preflop · drag to set</div>
+  <div class="board" id="board"></div>
+
+  <div class="lab">Your position</div>
+  <div class="seg" id="pos"></div>
+
+  <div class="lab">Your stack</div>
+  <div class="stack">
+    <button id="bb-dn">−</button>
+    <div class="val"><span id="bb-val">30</span> <small>BB</small></div>
+    <button id="bb-up">+</button>
+  </div>
+
+  <div class="lab">Situation</div>
+  <div class="seg amber" id="spot"></div>
+
+  <div class="lab">Villain style → range</div>
+  <div class="seg warm" id="vstyle"></div>
+  <div class="lab">Villain position</div>
+  <div class="seg" id="vpos"></div>
+
+  <div id="out">
+    <div class="placeholder">Set your hand and tap <b style="color:var(--blu)">Analyze</b> to see the recommendation.</div>
+  </div>
+</div>
+
+<div class="gobar">
+  <button class="go" id="analyze">Analyze spot</button>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="engine.js"></script>
+<script src="app.js"></script>
+<script>
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
